@@ -2,6 +2,7 @@ package com.databaseai.assistant.controller;
 
 import com.databaseai.assistant.dto.ChatAnswer;
 import com.databaseai.assistant.dto.ChatRequest;
+import com.databaseai.assistant.service.AnswerService;
 import com.databaseai.assistant.service.ChatService;
 import com.databaseai.assistant.service.SqlExecutionService;
 import jakarta.validation.Valid;
@@ -18,16 +19,19 @@ import java.util.Map;
 public class ChatController {
     private final ChatService chatService;
     private final SqlExecutionService sqlExecutionService;
+    private final AnswerService answerService;
 
-    public ChatController(ChatService chatService, SqlExecutionService sqlExecutionService) {
+    public ChatController(ChatService chatService, SqlExecutionService sqlExecutionService, AnswerService answerService) {
         this.chatService = chatService;
         this.sqlExecutionService = sqlExecutionService;
+        this.answerService = answerService;
     }
 
     @PostMapping("/chat")
     public ChatAnswer chat(@Valid @RequestBody ChatRequest chatRequest){
         String sql = chatService.generateAndValidateSql(chatRequest.question());
         List<Map<String,Object>> data = sqlExecutionService.executeQuery(sql);
-        return new ChatAnswer(sql, data, data.size());
+        String answer = answerService.generateAnswer(chatRequest.question(), data);
+        return new ChatAnswer(sql, data, data.size(), answer);
     }
 }

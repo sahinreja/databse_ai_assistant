@@ -1,4 +1,3 @@
-
 package com.databaseai.assistant.validation;
 
 import java.util.List;
@@ -21,54 +20,39 @@ public class SqlValidator {
         System.out.println(sql);
 
         if (sql == null || sql.isBlank()) {
-            throw new IllegalArgumentException(
-                    "Generated SQL cannot be empty"
-            );
+            throw new IllegalArgumentException("Generated SQL cannot be empty");
         }
 
         try {
             // Step 1: Parse all SQL statements
-            var statements =
-                    CCJSqlParserUtil.parseStatements(sql);
+            var statements = CCJSqlParserUtil.parseStatements(sql);
 
             // Step 2: Allow exactly one statement
             if (statements.getStatements().size() != 1) {
-                throw new IllegalArgumentException(
-                        "Only one SQL statement is allowed"
-                );
+                throw new IllegalArgumentException("Only one SQL statement is allowed");
             }
 
-            Statement statement =
-                    statements.getStatements().get(0);
+            Statement statement = statements.getStatements().get(0);
 
             // Step 3: Allow only SELECT
             if (!(statement instanceof Select)) {
-                throw new IllegalArgumentException(
-                        "Only SELECT queries are allowed"
-                );
+                throw new IllegalArgumentException("Only SELECT queries are allowed");
             }
 
             // Step 4: Find all referenced tables
-            List<String> tables =
-                    new TablesNamesFinder().getTableList(statement);
+            List<String> tables = new TablesNamesFinder().getTableList(statement);
 
             // Step 5: Check table allowlist
             if (tables.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Query must reference the employees table"
-                );
+                throw new IllegalArgumentException("Query must reference the employees table");
             }
 
             for (String table : tables) {
 
-                String normalizedTable =
-                        table.toLowerCase(Locale.ROOT);
+                String normalizedTable = table.toLowerCase(Locale.ROOT);
 
                 if (!ALLOWED_TABLE.equals(normalizedTable)) {
-                    throw new IllegalArgumentException(
-                            "Access to table '" + table
-                                    + "' is not allowed"
-                    );
+                    throw new IllegalArgumentException("Access to table '" + table + "' is not allowed");
                 }
             }
 
@@ -76,10 +60,7 @@ public class SqlValidator {
             throw ex;
 
         } catch (Exception ex) {
-            throw new IllegalArgumentException(
-                    "Invalid SQL query: " + ex.getMessage(),
-                    ex
-            );
+            throw new IllegalArgumentException("Invalid SQL query: " + ex.getMessage(), ex);
         }
     }
 }

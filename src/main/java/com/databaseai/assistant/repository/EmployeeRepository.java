@@ -16,22 +16,22 @@ public class EmployeeRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public List<EmployeeResponse> findAll(){
+    public List<EmployeeResponse> findAll() {
         String sql = """
                 select id, name, department, designation, salary, age, joining_date
                 from employees order by id desc
                 """;
 
         return jdbcTemplate.query(sql, (rs, rowNum) ->
-             new EmployeeResponse(
-                    rs.getLong("id"),
-                    rs.getString("name"),
-                    rs.getString("department"),
-                    rs.getString("designation"),
-                    rs.getBigDecimal("salary"),
-                    rs.getObject("age", Integer.class),
-                    rs.getObject("joining_date", LocalDate.class)
-            )
+                new EmployeeResponse(
+                        rs.getLong("id"),
+                        rs.getString("name"),
+                        rs.getString("department"),
+                        rs.getString("designation"),
+                        rs.getBigDecimal("salary"),
+                        rs.getObject("age", Integer.class),
+                        rs.getObject("joining_date", LocalDate.class)
+                )
         );
     }
 }

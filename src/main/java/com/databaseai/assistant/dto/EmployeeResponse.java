@@ -3,7 +3,7 @@ package com.databaseai.assistant.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-public record EmployeeResponse (
+public record EmployeeResponse(
         Long id,
         String name,
         String department,
@@ -11,5 +11,5 @@ public record EmployeeResponse (
         BigDecimal salary,
         Integer age,
         LocalDate joiningDate
-){
+) {
 }

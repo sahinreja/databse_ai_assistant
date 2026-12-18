@@ -26,19 +26,19 @@ public class SqlExecutionService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> executeQuery(String sql){
+    public List<Map<String, Object>> executeQuery(String sql) {
         return jdbcTemplate.execute(
                 (ConnectionCallback<? extends List<Map<String, Object>>>) connection -> {
                     try (Statement statement = connection.createStatement()) {
                         statement.setMaxRows(MAX_ROWS);
                         statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
-                        try(ResultSet resultSet = statement.executeQuery(sql)) {
+                        try (ResultSet resultSet = statement.executeQuery(sql)) {
                             List<Map<String, Object>> results = new ArrayList<>();
                             ResultSetMetaData metaData = resultSet.getMetaData();
                             int columnCount = metaData.getColumnCount();
-                            while (resultSet.next()){
+                            while (resultSet.next()) {
                                 Map<String, Object> row = new LinkedHashMap<>();
-                                for (int i=1;i<=columnCount;i++){
+                                for (int i = 1; i <= columnCount; i++) {
                                     String columnName = metaData.getColumnLabel(i);
                                     Object value = resultSet.getObject(i);
                                     row.put(columnName, value);

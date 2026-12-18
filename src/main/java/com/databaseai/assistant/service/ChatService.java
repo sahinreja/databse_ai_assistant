@@ -1,5 +1,6 @@
 package com.databaseai.assistant.service;
 
+import com.databaseai.assistant.exception.AiServiceException;
 import com.databaseai.assistant.validation.SqlValidator;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
@@ -14,7 +15,7 @@ public class ChatService {
         this.sqlValidator = sqlValidator;
     }
 
-    private static final String SYSTEM_PROMPT  = """
+    private static final String SYSTEM_PROMPT = """
             You are an expert PostgreSQL database assistant.
             
             Your responsibility is to covert natural language question into PostgreSQL SQL queries.
@@ -44,20 +45,30 @@ public class ChatService {
             9. If the question can not be answered using this schema, record with: UNSUPPORTED_QUESTION
             """;
 
-    public String generateAndValidateSql(String question){
-        String generatedSql =  chatClient
-                .prompt() // build the prompt
-                .system(SYSTEM_PROMPT)
-                .user(question) // user question
-                .call()// execute the api call to the model
-                .content(); // extract the content
+    public String generateAndValidateSql(String question) {
+        String generatedSql;
 
-        if(generatedSql==null || generatedSql.isBlank()) throw new IllegalArgumentException("AI return empty response");
+        try {
+            generatedSql = chatClient
+                    .prompt() // build the prompt
+                    .system(SYSTEM_PROMPT)
+                    .user(question) // user question
+                    .call()// execute the api call to the model
+                    .content(); // extract the content
+        } catch (Exception ex) {
+            throw new AiServiceException("Unable to generate SQL using the AI service",
+                    new IllegalStateException("Empty AI response"));
+        }
+
+        if (generatedSql == null || generatedSql.isBlank())
+            throw new AiServiceException("AI returned an empty SQL response", null);
 
         // if it is unsupported question
         if (generatedSql.trim()
                 .equalsIgnoreCase("UNSUPPORTED_QUESTION")) {
-            return "This question cannot be answered using the available database schema.";
+            throw new IllegalArgumentException(
+                    "This question cannot be answered using the available database schema."
+            );
         }
 
         // validate the sql
