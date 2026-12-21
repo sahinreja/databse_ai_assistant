@@ -1,66 +1,94 @@
 package com.databaseai.assistant.validation;
 
-import java.util.List;
-import java.util.Locale;
+import com.databaseai.assistant.security.TableAccessPolicy;
 
+import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.Statements;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.util.TablesNamesFinder;
 
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+
 @Component
 public class SqlValidator {
 
-    private static final String ALLOWED_TABLE = "employees";
+    private final TableAccessPolicy tableAccessPolicy;
+
+    public SqlValidator(
+            TableAccessPolicy tableAccessPolicy
+    ) {
+
+        this.tableAccessPolicy = tableAccessPolicy;
+    }
 
     public void validate(String sql) {
 
-        System.out.println(sql);
-
         if (sql == null || sql.isBlank()) {
-            throw new IllegalArgumentException("Generated SQL cannot be empty");
+
+            throw new IllegalArgumentException(
+                    "SQL query cannot be empty"
+            );
         }
 
         try {
-            // Step 1: Parse all SQL statements
-            var statements = CCJSqlParserUtil.parseStatements(sql);
 
-            // Step 2: Allow exactly one statement
-            if (statements.getStatements().size() != 1) {
-                throw new IllegalArgumentException("Only one SQL statement is allowed");
+            Statements statements =
+                    CCJSqlParserUtil.parseStatements(sql);
+
+            if (statements.size() != 1) {
+
+                throw new IllegalArgumentException(
+                        "Only one SQL statement is allowed"
+                );
             }
 
-            Statement statement = statements.getStatements().get(0);
+            Statement statement = statements.get(0);
 
-            // Step 3: Allow only SELECT
             if (!(statement instanceof Select)) {
-                throw new IllegalArgumentException("Only SELECT queries are allowed");
+
+                throw new IllegalArgumentException(
+                        "Only SELECT queries are allowed"
+                );
             }
 
-            // Step 4: Find all referenced tables
-            List<String> tables = new TablesNamesFinder().getTableList(statement);
+            Set<String> tables =
+                    new TablesNamesFinder()
+                            .getTables(statement);
 
-            // Step 5: Check table allowlist
             if (tables.isEmpty()) {
-                throw new IllegalArgumentException("Query must reference the employees table");
+
+                throw new IllegalArgumentException(
+                        "Query must reference an authorized table"
+                );
             }
 
             for (String table : tables) {
 
-                String normalizedTable = table.toLowerCase(Locale.ROOT);
-
-                if (!ALLOWED_TABLE.equals(normalizedTable)) {
-                    throw new IllegalArgumentException("Access to table '" + table + "' is not allowed");
-                }
+                validateTable(table);
             }
 
-        } catch (IllegalArgumentException ex) {
-            throw ex;
+        } catch (JSQLParserException ex) {
 
-        } catch (Exception ex) {
-            throw new IllegalArgumentException("Invalid SQL query: " + ex.getMessage(), ex);
+            throw new IllegalArgumentException(
+                    "Invalid SQL query",
+                    ex
+            );
+        }
+    }
+
+    private void validateTable(String table) {
+
+        if (!tableAccessPolicy
+                .getAllowedTables()
+                .contains(table)) {
+
+            throw new IllegalArgumentException(
+                    "Unauthorized table: " + table
+            );
         }
     }
 }

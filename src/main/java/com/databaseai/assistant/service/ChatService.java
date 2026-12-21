@@ -1,78 +1,93 @@
 package com.databaseai.assistant.service;
 
 import com.databaseai.assistant.exception.AiServiceException;
+import com.databaseai.assistant.prompt.SqlPromptTemplate;
 import com.databaseai.assistant.validation.SqlValidator;
+
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.chat.prompt.SystemPromptTemplate;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class ChatService {
     private final ChatClient chatClient;
+    private final SchemaContextService schemaContextService;
     private final SqlValidator sqlValidator;
 
-    public ChatService(ChatClient chatClient, SqlValidator sqlValidator) {
+    public ChatService(ChatClient chatClient, SchemaContextService schemaContextService, SqlValidator sqlValidator) {
         this.chatClient = chatClient;
+        this.schemaContextService = schemaContextService;
         this.sqlValidator = sqlValidator;
     }
 
-    private static final String SYSTEM_PROMPT = """
-            You are an expert PostgreSQL database assistant.
-            
-            Your responsibility is to covert natural language question into PostgreSQL SQL queries.
-            
-            DATABASE SCHEMA:
-            
-            Table: employees
-            
-             - id: BIGINT, primary key
-             - name: VARCHAR(100)
-             - department: VARCHAR(100)
-             - designation: VARCHAR(100)
-             - salary: NUMERIC(12, 2)
-             - age: INT
-             - joining_date: DATE
-             - created_at: TIMESTAMP
-            
-            RULES:
-            
-            1. Generate only PostgreSQL SELECT queries.
-            2. Use only the employees table.
-            3. Use only the column listed in the schema.
-            4. Never generate INSERT, UPDATE, DELETE, DROP, ALTER or TRUNCATE statements.
-            5. Use appropriate aggregate functions when needed.
-            7. Return only the SQL query.
-            8. Do not include the markdown code blocks or any line break quote.
-            9. If the question can not be answered using this schema, record with: UNSUPPORTED_QUESTION
-            """;
-
     public String generateAndValidateSql(String question) {
+
+        if (question == null || question.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Question can not be empty!"
+            );
+        }
+
+        // Step 1: Retrieve the dynamic database schema
+        String schemaContext = schemaContextService.generateSchemaContext();
+
+        // Step 2: Create system prompt template
+        SystemPromptTemplate promptTemplate = new SystemPromptTemplate(
+                SqlPromptTemplate.SYSTEM_PROMPT
+        );
+
+        // Step 3: Bind the database schem to the template
+        Message systemMessage = promptTemplate.createMessage(
+                Map.of("schema", schemaContext)
+        );
+
+        // Step 4: Create user message
+        UserMessage userMessage = new UserMessage(question);
+
+        // Step 5: Combine message into a prompt
+        Prompt prompt = new Prompt(
+                List.of(systemMessage, userMessage)
+        );
+
+        // Step 6: Send prompt to OpenAI
         String generatedSql;
 
         try {
             generatedSql = chatClient
-                    .prompt() // build the prompt
-                    .system(SYSTEM_PROMPT)
-                    .user(question) // user question
+                    .prompt(prompt) // build the prompt
                     .call()// execute the api call to the model
                     .content(); // extract the content
         } catch (Exception ex) {
-            throw new AiServiceException("Unable to generate SQL using the AI service",
-                    new IllegalStateException("Empty AI response"));
+            throw new AiServiceException("Unable to generate SQL using the AI service", ex);
         }
 
+        // Step 7: Validate AI response
         if (generatedSql == null || generatedSql.isBlank())
-            throw new AiServiceException("AI returned an empty SQL response", null);
+            throw new AiServiceException("AI returned an empty SQL response");
 
-        // if it is unsupported question
-        if (generatedSql.trim()
-                .equalsIgnoreCase("UNSUPPORTED_QUESTION")) {
+        generatedSql = generatedSql.strip();
+
+        // Step 8: Handle unsupported questions
+        if ("UNSUPPORTED_QUESTION"
+                .equalsIgnoreCase(generatedSql)) {
+
             throw new IllegalArgumentException(
-                    "This question cannot be answered using the available database schema."
+                    "Question cannot be answered using "
+                            + "the available database schema"
             );
         }
 
-        // validate the sql
+        // Step 9: Validate generated SQL
+
         sqlValidator.validate(generatedSql);
+
+        // Step 10: Return validated SQL
 
         return generatedSql;
     }
